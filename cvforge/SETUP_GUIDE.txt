@@ -1,0 +1,208 @@
+# CVForge — Complete Setup Guide
+# Written for non-developers. Follow step by step.
+
+═══════════════════════════════════════════════════════════
+WHAT YOU NEED TO DO (overview):
+  1. Create a Paymob account (15 minutes)
+  2. Get your 3 secret keys from Paymob
+  3. Deploy the app to Render.com (free hosting, 10 minutes)
+  4. Set your price and go live
+═══════════════════════════════════════════════════════════
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 — CREATE YOUR PAYMOB ACCOUNT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Go to: https://accept.paymob.com/portal2/en/signup
+2. Register as a business (you can use your personal info as a sole trader)
+3. Upload your required documents when asked (national ID is usually enough for individuals)
+4. Wait for approval — usually 1–3 business days
+5. You'll get an email when your account is ready
+
+Paymob accepts: Visa, Mastercard, Meeza, Vodafone Cash, Orange Money
+Fees: ~2.75% per transaction (standard rate for Egypt)
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 2 — GET YOUR 3 SECRET KEYS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Once your account is approved, log in to your Paymob dashboard.
+
+KEY 1 — API Key:
+  - Go to: Settings → Account Info
+  - Copy the value under "API Key"
+  - Save it (you'll need it in Step 4)
+
+KEY 2 — Integration ID:
+  - Go to: Developers → Payment Integrations
+  - You should see a "Card Payments" integration already created
+  - Copy the number under "Integration ID"
+  - If you don't see one, click "+ Add Integration" → Online Card Payment
+
+KEY 3 — HMAC Secret:
+  - Go to: Settings → Account Info
+  - Find the "HMAC" field and click "View"
+  - Copy that value
+  - Save it
+
+IMPORTANT: Never share these 3 keys with anyone. They are like passwords.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 3 — SET UP PAYMOB CALLBACK URL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+This tells Paymob where to send users after they pay.
+
+1. In Paymob dashboard → Developers → Payment Integrations
+2. Click on your Card integration
+3. Find "Transaction Response URL" or "Callback URL"
+4. Set it to: https://YOUR-APP-NAME.onrender.com/payment-callback
+   (You'll get this URL in Step 4 — come back and set it after deploying)
+
+Also set:
+  - Server Callback URL (webhook): https://YOUR-APP-NAME.onrender.com/paymob-webhook
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 4 — DEPLOY TO RENDER.COM (FREE)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Render.com gives you free hosting for Node.js apps. No credit card needed.
+
+PART A — Upload your code to GitHub:
+  1. Go to https://github.com and create a free account
+  2. Click "+" → "New repository"
+  3. Name it "cvforge", set to Private, click "Create"
+  4. On your computer, open the cvforge folder
+  5. Drag all files into the GitHub page (or use the upload button)
+  6. Click "Commit changes"
+
+  Files to upload:
+    - server.js
+    - package.json
+    - public/
+        └── index.html  ← put your index.html inside a folder called "public"
+
+PART B — Deploy on Render:
+  1. Go to https://render.com and create a free account
+  2. Click "New +" → "Web Service"
+  3. Connect your GitHub account → select your cvforge repo
+  4. Fill in the settings:
+       Name:          cvforge (or anything you like)
+       Environment:   Node
+       Build Command: npm install
+       Start Command: node server.js
+       Plan:          Free
+  5. Scroll down to "Environment Variables" — click "Add Environment Variable" for each:
+
+       Key                     Value
+       ─────────────────────────────────────────────
+       PAYMOB_API_KEY          [paste your API key]
+       PAYMOB_INTEGRATION_ID   [paste your Integration ID]
+       PAYMOB_HMAC             [paste your HMAC secret]
+       BASE_URL                https://cvforge.onrender.com  ← use your actual Render URL
+       PRICE_PIASTERS          1499   ← change this (see note below)
+       ─────────────────────────────────────────────
+
+  6. Click "Create Web Service"
+  7. Wait 2–3 minutes for it to deploy
+  8. Your app URL will be something like: https://cvforge.onrender.com
+
+PART C — Go back to Paymob and set callback URL:
+  - Replace "YOUR-APP-NAME.onrender.com" with your actual URL from Step 4B
+  - Example: https://cvforge.onrender.com/payment-callback
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 5 — SET YOUR PRICE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Price is set in PRICE_PIASTERS (EGP × 100):
+
+  EGP 9.99  = 999 piasters
+  EGP 14.99 = 1499 piasters
+  EGP 19.99 = 1999 piasters
+  EGP 49.99 = 4999 piasters
+
+To change price after deployment:
+  - Go to Render.com → your app → Environment
+  - Update PRICE_PIASTERS value
+  - Click "Save Changes" (app will restart in ~1 minute)
+
+Also update the display price in index.html:
+  - Open index.html
+  - Find the line: <div class="pw-price" id="display-price">$4.99</div>
+  - Change "$4.99" to whatever you want to show (can be EGP or USD)
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 6 — TEST BEFORE GOING LIVE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Paymob has a test mode so you can try payments without real money.
+
+Test card numbers (use these for testing):
+  Card number: 4987 6542 3456 5888
+  Expiry:      05/21
+  CVV:         100
+
+To switch to test mode in Paymob:
+  - Dashboard → top left → switch to "Test" mode
+  - Test payments won't charge real money
+
+When you're ready to go live:
+  - Switch Paymob back to "Live" mode
+  - Make sure your callback URLs use your real domain
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+HOW MONEY REACHES YOU
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+- Paymob collects payments from your customers
+- Paymob deducts their fee (~2.75%)
+- The rest is transferred to your Egyptian bank account
+- Settlement schedule: typically weekly
+- You manage payouts from your Paymob dashboard
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+EASY UPDATES GUIDE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+TO CHANGE PRICE:
+  → Update PRICE_PIASTERS in Render environment variables
+  → Update display text in index.html (search for "pw-price")
+
+TO CHANGE FEATURES LIST ON PAYWALL:
+  → Open index.html
+  → Find the section that says "EDIT FEATURES LIST HERE"
+  → Add or remove <li> lines
+
+TO CHANGE BRAND NAME:
+  → Open index.html
+  → Find "CVForge" and replace with your brand name
+
+TO ADD A NEW TEMPLATE:
+  → Open index.html
+  → Add CSS class (copy .t1 and modify)
+  → Add option to the <select id="tpl-select"> dropdown
+
+TO CHANGE AI INSTRUCTIONS:
+  → Open index.html
+  → Find "AI_SYSTEM:" in the CONFIG section
+  → Edit the text between the backticks
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+NEED HELP?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Paymob support: support@paymob.com / 19079
+Render support: https://render.com/docs
+GitHub guides:  https://docs.github.com
+
+Good luck with CVForge! 🚀

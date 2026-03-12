@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CVForge – AI-Powered ATS CV Builder</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ─────────────────────────────────────────────
+   DESIGN TOKENS — edit brand here only
+───────────────────────────────────────────── */
+:root {
+  --bg:          #080C14;
+  --surface:     #0F1623;
+  --surface2:    #161E2E;
+  --border:      #1E2D45;
+  --text:        #E8EDF5;
+  --muted:       #5A7090;
+  --accent:      #3B82F6;
+  --accent2:     #8B5CF6;
+  --ai:          #10B981;
+  --gold:        #F59E0B;
+  --danger:      #EF4444;
+  --font-head:   'Syne', sans-serif;
+  --font-body:   'DM Sans', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+/* ─────────────────────────────────────────────
+   PAYWALL
+───────────────────────────────────────────── */
+#paywall {
+  position: fixed; inset: 0; z-index: 9999;
+  background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  background-image: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(59,130,246,0.08), transparent);
+}
+
+.pw-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 52px 44px;
+  max-width: 480px; width: 100%;
+  text-align: center;
+  box-shadow: 0 40px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(59,130,246,0.08);
+  animation: fadeUp 0.5s ease;
+}
+@keyframes fadeUp { from { opacity:0; transform:translateY(20px) } to { opacity:1; transform:none } }
+
+.pw-logo {
+  font-family: var(--font-head);
+  font-size: 2rem; font-weight: 800;
+  background: linear-gradient(135deg, #60A5FA, #A78BFA);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  letter-spacing: -0.5px; margin-bottom: 8px;
+}
+.pw-tagline { color: var(--muted); font-size: 0.9rem; margin-bottom: 36px; }
+
+.pw-price-wrap { margin-bottom: 32px; }
+.pw-price {
+  font-family: var(--font-head);
+  font-size: 3.5rem; font-weight: 800;
+  color: var(--gold); line-height: 1;
+}
+.pw-price-note { color: var(--muted); font-size: 0.82rem; margin-top: 6px; }
+
+.pw-features { text-align: left; margin-bottom: 32px; }
+.pw-features li {
+  list-style: none;
+  padding: 9px 0;
+  font-size: 0.88rem;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  display: flex; align-items: center; gap: 10px;
+}
+.pw-features li:last-child { border-bottom: none; }
+.pw-check { color: var(--ai); font-size: 0.9rem; flex-shrink: 0; }
+
+.btn-pay {
+  width: 100%; padding: 15px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none; border-radius: 10px;
+  color: white; font-size: 1rem; font-weight: 600;
+  font-family: var(--font-body);
+  cursor: pointer; transition: 0.2s;
+  margin-bottom: 12px;
+  position: relative; overflow: hidden;
+}
+.btn-pay::after {
+  content:''; position:absolute; inset:0;
+  background: linear-gradient(135deg, transparent, rgba(255,255,255,0.1), transparent);
+  transform: translateX(-100%); transition: transform 0.4s;
+}
+.btn-pay:hover::after { transform: translateX(100%); }
+.btn-pay:hover { box-shadow: 0 8px 24px rgba(59,130,246,0.4); transform: translateY(-1px); }
+
+.btn-demo {
+  width: 100%; padding: 12px;
+  background: transparent; border: 1px solid var(--border);
+  border-radius: 10px; color: var(--muted);
+  font-size: 0.85rem; font-family: var(--font-body);
+  cursor: pointer; transition: 0.2s;
+}
+.btn-demo:hover { background: rgba(255,255,255,0.03); color: var(--text); }
+
+.pw-secure { font-size: 0.75rem; color: var(--muted); margin-top: 16px; }
+
+/* Processing overlay */
+#pay-processing {
+  display:none; position:fixed; inset:0; z-index:10000;
+  background: rgba(8,12,20,0.95);
+  align-items:center; justify-content:center; flex-direction:column; gap:16px;
+}
+#pay-processing.show { display:flex; }
+.spinner {
+  width:44px; height:44px; border-radius:50%;
+  border:3px solid var(--border);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform:rotate(360deg) } }
+#pay-processing p { color:var(--muted); font-size:0.9rem; }
+
+/* ─────────────────────────────────────────────
+   MAIN APP
+───────────────────────────────────────────── */
+#app { display:none; height:100vh; flex-direction:row; }
+#app.visible { display:flex; }
+
+/* Sidebar */
+.sidebar {
+  width: 460px; flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  height: 100vh;
+}
+
+.topbar-left {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.app-logo {
+  font-family: var(--font-head); font-size: 1.25rem; font-weight: 800;
+  background: linear-gradient(135deg, #60A5FA, #A78BFA);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.demo-pill {
+  background: rgba(245,158,11,0.12); color: var(--gold);
+  border: 1px solid rgba(245,158,11,0.25);
+  font-size: 0.7rem; font-weight: 700;
+  padding: 4px 10px; border-radius: 20px;
+  cursor: pointer; display:none;
+  font-family: var(--font-body);
+}
+.demo-pill:hover { background: rgba(245,158,11,0.2); }
+
+.form-scroll { flex:1; overflow-y:auto; padding:20px; }
+.form-scroll::-webkit-scrollbar { width:4px; }
+.form-scroll::-webkit-scrollbar-track { background:transparent; }
+.form-scroll::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+
+.section-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+  margin-bottom: 16px;
+}
+.section-card h3 {
+  font-family: var(--font-head); font-size: 0.9rem;
+  font-weight: 700; margin-bottom: 14px; color: var(--text);
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+
+.field { margin-bottom: 12px; }
+.field label {
+  display: block; font-size: 0.78rem; margin-bottom: 5px;
+  color: var(--muted); font-weight: 500;
+}
+.field input, .field textarea, .field select {
+  width: 100%; background: var(--bg);
+  border: 1px solid var(--border); color: var(--text);
+  padding: 9px 12px; border-radius: 7px;
+  font-family: var(--font-body); font-size: 0.875rem;
+  transition: 0.15s;
+}
+.field input:focus, .field textarea:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+}
+.field textarea { resize: vertical; min-height: 80px; }
+
+/* Buttons */
+.btn {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: white; border: none;
+  padding: 9px 16px; border-radius: 7px;
+  cursor: pointer; font-weight: 600;
+  font-family: var(--font-body); font-size: 0.82rem;
+  transition: 0.2s;
+}
+.btn:hover { box-shadow: 0 4px 14px rgba(59,130,246,0.35); transform:translateY(-1px); }
+
+.btn-ghost {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--muted); padding: 9px 16px; border-radius: 7px;
+  cursor: pointer; font-family: var(--font-body); font-size: 0.82rem;
+  transition: 0.2s; width: 100%; margin-top:4px;
+}
+.btn-ghost:hover { background:rgba(255,255,255,0.04); color:var(--text); }
+
+.btn-remove {
+  position: absolute; top: 10px; right: 10px;
+  background: none; border: none; color: var(--danger);
+  cursor: pointer; font-size: 1.1rem; line-height: 1;
+  transition: 0.15s;
+}
+.btn-remove:hover { transform:scale(1.2); }
+
+.dynamic-item {
+  border: 1px dashed var(--border);
+  border-radius: 8px; padding: 12px 12px 6px;
+  position: relative; margin-bottom: 10px;
+}
+
+/* AI write button */
+.ai-write-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.25);
+  color: var(--ai); padding: 5px 10px; border-radius: 6px;
+  font-size: 0.74rem; font-weight: 700;
+  cursor: pointer; font-family: var(--font-body);
+  transition: 0.15s; margin-top: 5px;
+}
+.ai-write-btn:hover { background: rgba(16,185,129,0.2); }
+.ai-write-btn.locked { cursor:default; opacity:0.5; }
+
+.toggle-row { display:flex; align-items:center; gap:8px; }
+.toggle-row input { accent-color: var(--accent); width:16px; height:16px; cursor:pointer; }
+.toggle-row label { font-size:0.82rem; cursor:pointer; color:var(--muted); }
+
+/* ─────────────────────────────────────────────
+   PREVIEW AREA
+───────────────────────────────────────────── */
+.preview-area {
+  flex:1; display:flex; flex-direction:column;
+  background: #000; min-width: 0;
+}
+.topbar-right {
+  height: 56px; flex-shrink:0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items:center; justify-content:space-between;
+  padding: 0 20px; gap:12px;
+}
+.topbar-right select {
+  background: var(--bg); border: 1px solid var(--border);
+  color: var(--text); padding: 7px 12px; border-radius: 7px;
+  font-family: var(--font-body); font-size: 0.85rem;
+}
+.topbar-right .actions { display:flex; gap:8px; }
+.btn-export {
+  padding: 8px 14px; border-radius: 7px; cursor:pointer;
+  font-family: var(--font-body); font-size: 0.82rem; font-weight:600;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--muted); transition:0.15s;
+}
+.btn-export:hover { background: rgba(255,255,255,0.04); color:var(--text); }
+.btn-export.primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border:none; color:white;
+}
+.btn-export.primary:hover { box-shadow:0 4px 14px rgba(59,130,246,0.35); }
+
+.cv-canvas {
+  flex:1; overflow-y:auto; padding:40px;
+  display:flex; justify-content:center; align-items:flex-start;
+}
+
+/* CV Document */
+.cv-page {
+  width: 210mm; min-height: 297mm;
+  background: white; color: #111;
+  padding: 20mm;
+  box-shadow: 0 24px 48px rgba(0,0,0,0.5);
+  box-sizing: border-box;
+}
+.cv-page h1, .cv-page h2, .cv-page h3, .cv-page p, .cv-page ul { margin:0; padding:0; }
+.cv-page ul { padding-left:20px; margin: 6px 0 14px; }
+.cv-page li { margin-bottom: 4px; }
+
+/* Template 1 – Classic */
+.t1 { font-family: Arial, sans-serif; line-height:1.5; }
+.t1 h1 { font-size:24pt; margin-bottom:4px; }
+.t1 .contact { font-size:9.5pt; margin-bottom:18px; color:#333; }
+.t1 h2 { font-size:13pt; border-bottom:1.5px solid #111; margin:18px 0 9px; text-transform:uppercase; letter-spacing:0.5px; }
+.t1 h3 { font-size:11pt; margin-bottom:2px; }
+.t1 .meta { font-style:italic; font-size:9.5pt; color:#555; margin-bottom:4px; }
+
+/* Template 2 – Executive */
+.t2 { font-family: Georgia, serif; line-height:1.65; }
+.t2 header { text-align:center; margin-bottom:24px; padding-bottom:16px; border-bottom:2px solid #222; }
+.t2 h1 { font-size:26pt; font-weight:normal; margin-bottom:5px; }
+.t2 .contact { font-size:9.5pt; color:#444; }
+.t2 h2 { font-size:13pt; border-bottom:1px solid #555; margin:18px 0 9px; font-weight:normal; text-transform:uppercase; letter-spacing:1px; }
+.t2 h3 { font-size:11pt; }
+.t2 .meta { font-size:9.5pt; color:#666; font-style:italic; }
+
+/* Template 3 – Modern Blue */
+.t3 { font-family: Calibri, sans-serif; line-height:1.45; }
+.t3 h1 { font-size:25pt; color:#1D4ED8; margin-bottom:3px; }
+.t3 .contact { font-size:10pt; color:#2563EB; margin-bottom:14px; }
+.t3 h2 { font-size:13pt; color:#1D4ED8; border-bottom:2px solid #BFDBFE; margin:14px 0 9px; padding-bottom:3px; }
+.t3 h3 { font-size:11pt; color:#111; }
+.t3 .meta { font-size:10pt; font-weight:600; color:#374151; }
+
+/* Template 4 – Corporate Bold */
+.t4 { font-family: Helvetica, Arial, sans-serif; line-height:1.5; }
+.t4 header { border-bottom:3px solid #111; padding-bottom:12px; margin-bottom:20px; }
+.t4 h1 { font-size:22pt; font-weight:900; letter-spacing:-0.5px; margin-bottom:3px; }
+.t4 .contact { font-size:8.5pt; text-transform:uppercase; letter-spacing:0.8px; color:#555; }
+.t4 h2 { font-size:10pt; text-transform:uppercase; letter-spacing:2px; margin:18px 0 8px; color:#111; }
+.t4 h3 { font-size:11pt; font-weight:700; }
+.t4 .meta { font-size:9.5pt; color:#666; }
+
+/* Template 5 – Elegant Serif */
+.t5 { font-family: "Times New Roman", Times, serif; line-height:1.55; }
+.t5 header { text-align:center; margin-bottom:20px; }
+.t5 h1 { font-size:28pt; letter-spacing:3px; text-transform:uppercase; margin-bottom:5px; }
+.t5 .contact { font-size:10pt; font-style:italic; color:#444; }
+.t5 h2 { font-size:12pt; text-transform:uppercase; text-align:center; letter-spacing:2px; border-top:1px solid #000; border-bottom:1px solid #000; padding:4px 0; margin:18px 0 12px; }
+.t5 h3 { font-size:11.5pt; }
+.t5 .meta { font-style:italic; font-size:10pt; color:#555; }
+
+@media print {
+  @page { margin:0; size:A4 portrait; }
+  body, html { margin:0; padding:0; background:white; }
+  body * { visibility:hidden; }
+  .cv-page, .cv-page * { visibility:visible; }
+  .cv-page { position:absolute; left:0; top:0; width:210mm; margin:0; padding:20mm; box-shadow:none; min-height:auto; }
+}
+
+/* ─────────────────────────────────────────────
+   AI MODAL
+───────────────────────────────────────────── */
+.modal-bg {
+  position: fixed; inset:0; z-index:5000;
+  background: rgba(8,12,20,0.85);
+  backdrop-filter: blur(4px);
+  display:none; align-items:center; justify-content:center; padding:20px;
+}
+.modal-bg.open { display:flex; }
+.modal-box {
+  background: var(--surface); border:1px solid var(--border);
+  border-radius: 14px; padding:30px;
+  max-width:520px; width:100%;
+  box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+  animation: fadeUp 0.25s ease;
+}
+.modal-box h4 {
+  font-family: var(--font-head); font-size:1.1rem;
+  font-weight:700; margin-bottom:5px;
+}
+.modal-box p { color:var(--muted); font-size:0.85rem; margin-bottom:18px; }
+.modal-box textarea {
+  width:100%; background:var(--bg); border:1px solid var(--border);
+  color:var(--text); padding:12px; border-radius:8px;
+  min-height:90px; font-family:var(--font-body); font-size:0.88rem;
+  resize:vertical;
+}
+.modal-box textarea:focus { outline:none; border-color:var(--ai); box-shadow:0 0 0 3px rgba(16,185,129,0.12); }
+.modal-status { font-size:0.78rem; color:var(--ai); margin-top:8px; min-height:16px; }
+.modal-result {
+  margin-top:14px; background:var(--bg); border:1px solid var(--border);
+  border-radius:8px; padding:14px; font-size:0.85rem; line-height:1.65;
+  white-space:pre-wrap; max-height:200px; overflow-y:auto; display:none;
+}
+.modal-result.show { display:block; }
+.modal-actions { display:flex; gap:8px; margin-top:14px; justify-content:flex-end; flex-wrap:wrap; }
+.btn-modal-close {
+  background:transparent; border:1px solid var(--border); color:var(--muted);
+  padding:9px 16px; border-radius:7px; cursor:pointer;
+  font-family:var(--font-body); font-size:0.82rem;
+}
+.btn-ai-gen {
+  background: linear-gradient(135deg, #10B981, #059669);
+  color:white; border:none; padding:9px 18px; border-radius:7px;
+  cursor:pointer; font-weight:700; font-family:var(--font-body); font-size:0.82rem;
+  transition:0.2s;
+}
+.btn-ai-gen:hover { box-shadow:0 4px 14px rgba(16,185,129,0.35); }
+.btn-ai-gen:disabled { opacity:0.5; pointer-events:none; }
+.btn-ai-apply {
+  background:var(--accent); color:white; border:none;
+  padding:9px 18px; border-radius:7px; cursor:pointer;
+  font-weight:700; font-family:var(--font-body); font-size:0.82rem;
+  display:none; transition:0.2s;
+}
+.btn-ai-apply.show { display:inline-block; }
+.btn-ai-apply:hover { box-shadow:0 4px 14px rgba(59,130,246,0.35); }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     PAYWALL SCREEN
+═══════════════════════════════════════════ -->
+<div id="paywall">
+  <div class="pw-card">
+    <div class="pw-logo">⚡ CVForge</div>
+    <div class="pw-tagline">AI-powered ATS CV builder — land more interviews</div>
+
+    <div class="pw-price-wrap">
+      <!-- ✏️  CHANGE PRICE HERE -->
+      <div class="pw-price" id="display-price">$4.99</div>
+      <div class="pw-price-note">One-time · Lifetime access · No subscription</div>
+    </div>
+
+    <!-- ✏️  EDIT FEATURES LIST HERE -->
+    <ul class="pw-features">
+      <li><span class="pw-check">✓</span> 5 ATS-optimized professional templates</li>
+      <li><span class="pw-check">✓</span> AI writes your summary & job bullets for you</li>
+      <li><span class="pw-check">✓</span> AI suggests relevant skills for your field</li>
+      <li><span class="pw-check">✓</span> Live preview as you type</li>
+      <li><span class="pw-check">✓</span> Export to PDF & Image (unlimited)</li>
+      <li><span class="pw-check">✓</span> No account needed — use immediately</li>
+    </ul>
+
+    <button class="btn-pay" onclick="startPayment()">
+      💳 Get Instant Access
+    </button>
+    <button class="btn-demo" onclick="enterDemo()">
+      Try free demo first (no AI, no export)
+    </button>
+    <div class="pw-secure">🔒 Secure payment via Paymob · Visa / Mastercard / Meeza / Vodafone Cash</div>
+  </div>
+</div>
+
+<!-- Payment processing overlay -->
+<div id="pay-processing">
+  <div class="spinner"></div>
+  <p>Preparing your payment...</p>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     MAIN APP
+═══════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- ── SIDEBAR ── -->
+  <div class="sidebar">
+    <div class="topbar-left">
+      <span class="app-logo">⚡ CVForge</span>
+      <span class="demo-pill" id="demo-pill" onclick="goUpgrade()">DEMO · Upgrade ↗</span>
+    </div>
+
+    <div class="form-scroll">
+
+      <!-- Personal Info -->
+      <div class="section-card">
+        <h3>Personal Info</h3>
+        <div class="field"><label>Full Name</label><input id="f-name" type="text"></div>
+        <div class="field"><label>Phone</label><input id="f-phone" type="text"></div>
+        <div class="field"><label>Email</label><input id="f-email" type="email"></div>
+        <div class="field"><label>LinkedIn URL</label><input id="f-linkedin" type="text"></div>
+        <div class="field"><label>Location</label><input id="f-location" type="text"></div>
+      </div>
+
+      <!-- Summary -->
+      <div class="section-card">
+        <h3>Professional Summary</h3>
+        <div class="field">
+          <label>3–5 line pitch</label>
+          <textarea id="f-summary"></textarea>
+          <button class="ai-write-btn" id="ai-summary" onclick="openAI('f-summary','professional summary')">✨ Write with AI</button>
+        </div>
+      </div>
+
+      <!-- Skills -->
+      <div class="section-card">
+        <h3>Core Competencies</h3>
+        <div class="field">
+          <label>Comma-separated skills</label>
+          <textarea id="f-skills" style="min-height:60px"></textarea>
+          <button class="ai-write-btn" id="ai-skills" onclick="openAI('f-skills','skills list (comma-separated, no bullets)')">✨ Suggest Skills with AI</button>
+        </div>
+      </div>
+
+      <!-- Experience -->
+      <div class="section-card">
+        <h3>Work Experience</h3>
+        <div id="exp-list"></div>
+        <button class="btn-ghost" onclick="addExp()">+ Add Experience</button>
+      </div>
+
+      <!-- Education -->
+      <div class="section-card">
+        <h3>Education</h3>
+        <div id="edu-list"></div>
+        <button class="btn-ghost" onclick="addEdu()">+ Add Education</button>
+      </div>
+
+      <!-- Custom Section -->
+      <div class="section-card" style="border-color:rgba(99,102,241,0.3); background:rgba(99,102,241,0.04)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <h3 style="margin-bottom:0">Custom Section</h3>
+          <div class="toggle-row">
+            <input type="checkbox" id="toggle-custom" onchange="toggleCustom(this.checked)">
+            <label for="toggle-custom">Enable</label>
+          </div>
+        </div>
+        <div id="custom-body" style="display:none">
+          <div class="field"><label>Section Title</label><input type="text" id="f-custom-title" placeholder="e.g. Projects, Volunteer Work"></div>
+          <div id="custom-list"></div>
+          <button class="btn-ghost" onclick="addCustom()" style="border-color:rgba(99,102,241,0.4);color:#818CF8">+ Add Item</button>
+        </div>
+      </div>
+
+      <!-- Certifications -->
+      <div class="section-card">
+        <h3>Certifications & Awards</h3>
+        <div id="cert-list"></div>
+        <button class="btn-ghost" onclick="addCert()">+ Add Certification</button>
+      </div>
+
+      <!-- Languages -->
+      <div class="section-card">
+        <h3>Languages</h3>
+        <div id="lang-list"></div>
+        <button class="btn-ghost" onclick="addLang()">+ Add Language</button>
+      </div>
+
+    </div><!-- /form-scroll -->
+  </div><!-- /sidebar -->
+
+  <!-- ── PREVIEW AREA ── -->
+  <div class="preview-area">
+    <div class="topbar-right">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="color:var(--muted);font-size:0.82rem">Template</span>
+        <select id="tpl-select" onchange="D.template=this.value;render()">
+          <option value="t1">Classic Professional</option>
+          <option value="t2">Executive</option>
+          <option value="t3">Modern Blue</option>
+          <option value="t4">Corporate Bold</option>
+          <option value="t5">Elegant Serif</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button class="btn-export" id="btn-img" onclick="doExportImg()">📷 Image</button>
+        <button class="btn-export primary" id="btn-pdf" onclick="doExportPDF()">📄 Export PDF</button>
+      </div>
+    </div>
+    <div class="cv-canvas">
+      <div id="cv" class="cv-page t1"></div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- ═══════════════════════════════════════════
+     AI WRITING MODAL
+═══════════════════════════════════════════ -->
+<div class="modal-bg" id="ai-modal">
+  <div class="modal-box">
+    <h4 id="ai-modal-title">✨ AI Writing Assistant</h4>
+    <p id="ai-modal-sub">Describe your background — AI will write it for you.</p>
+    <textarea id="ai-input" placeholder="e.g. I'm a pharmacist with 3 years experience, worked in community pharmacy, want to highlight accuracy and patient communication..."></textarea>
+    <div class="modal-status" id="ai-status"></div>
+    <div class="modal-result" id="ai-result"></div>
+    <div class="modal-actions">
+      <button class="btn-modal-close" onclick="closeAI()">Cancel</button>
+      <button class="btn-ai-apply" id="btn-apply" onclick="applyAI()">✓ Use This</button>
+      <button class="btn-ai-gen" id="btn-gen" onclick="runAI()">✨ Generate</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   CONFIG — the only section you need to update for your setup
+═══════════════════════════════════════════════════════════ */
+const CONFIG = {
+  // Your backend server URL (change this after deployment)
+  // e.g. "https://cvforge.onrender.com"
+  SERVER_URL: window.location.origin,
+
+  // Price shown to users (cosmetic — actual price set in Paymob dashboard)
+  PRICE_DISPLAY: "$4.99",
+
+  // AI system instructions
+  AI_SYSTEM: `You are an expert CV writer specializing in ATS-optimized resumes for MENA job seekers.
+Write professional, impactful content using strong action verbs.
+Keep it concise, specific, and achievement-focused.
+Respond ONLY with the requested content — no intro, no explanation, no markdown.`
+};
+
+/* ═══════════════════════════════════════════════════════════
+   PAYMENT FLOW
+═══════════════════════════════════════════════════════════ */
+
+// Check if user already paid (returned from Paymob with success)
+(function checkAccess() {
+  const params = new URLSearchParams(window.location.search);
+  const stored = localStorage.getItem('cvforge_paid');
+
+  if (params.get('payment') === 'success' && params.get('token')) {
+    // Verify token with our backend then unlock
+    verifyPayment(params.get('token'));
+  } else if (stored === 'true') {
+    unlockApp();
+  }
+})();
+
+async function verifyPayment(token) {
+  document.getElementById('pay-processing').classList.add('show');
+  try {
+    const res = await fetch(`${CONFIG.SERVER_URL}/verify-payment?token=${token}`);
+    const data = await res.json();
+    if (data.success) {
+      localStorage.setItem('cvforge_paid', 'true');
+      // Clean URL
+      window.history.replaceState({}, '', '/');
+      unlockApp();
+    } else {
+      alert('Payment could not be verified. Please contact support.');
+    }
+  } catch(e) {
+    alert('Error verifying payment. Please refresh or contact support.');
+  }
+  document.getElementById('pay-processing').classList.remove('show');
+}
+
+async function startPayment() {
+  document.getElementById('pay-processing').classList.add('show');
+  try {
+    const res = await fetch(`${CONFIG.SERVER_URL}/create-payment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const data = await res.json();
+    if (data.payment_url) {
+      window.location.href = data.payment_url;
+    } else {
+      throw new Error('No payment URL');
+    }
+  } catch(e) {
+    document.getElementById('pay-processing').classList.remove('show');
+    alert('Could not connect to payment server. Please try again.');
+  }
+}
+
+function unlockApp() {
+  document.getElementById('paywall').style.display = 'none';
+  document.getElementById('app').classList.add('visible');
+  document.getElementById('demo-pill').style.display = 'none';
+  initApp();
+}
+
+function enterDemo() {
+  document.getElementById('paywall').style.display = 'none';
+  document.getElementById('app').classList.add('visible');
+  document.getElementById('demo-pill').style.display = 'inline-block';
+  // Lock AI buttons
+  document.querySelectorAll('.ai-write-btn').forEach(b => {
+    b.classList.add('locked');
+    b.onclick = () => showUpgradePrompt('AI Writing');
+  });
+  // Lock exports
+  document.getElementById('btn-pdf').onclick = () => showUpgradePrompt('PDF Export');
+  document.getElementById('btn-img').onclick = () => showUpgradePrompt('Image Export');
+  initApp();
+}
+
+function goUpgrade() {
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('paywall').style.display = 'flex';
+}
+
+function showUpgradePrompt(feature) {
+  if (confirm(`🔒 ${feature} is a premium feature.\n\nGet full access now? ($4.99 one-time)`)) {
+    goUpgrade();
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   DATA — default values (pre-filled with your info)
+═══════════════════════════════════════════════════════════ */
+const D = {
+  name: 'Hady A. Herz',
+  phone: '+201009526567',
+  email: 'abdelfatahhady@gmail.com',
+  linkedin: 'linkedin.com/in/hady-herz',
+  location: 'Dakhlia, Egypt',
+  summary: 'Results-driven customer-focused professional with experience in client relationship management, account follow-up, and value-driven engagement. Background in pharmaceutical sales and healthcare with strong ability to build trust, manage expectations, and drive long-term client satisfaction.',
+  skills: 'Account Management, Client Retention & Loyalty, Relationship Building, Proactive Follow-Up, Needs Analysis, Objection Handling, Customer Education, Upselling Through Value Alignment, Cross-Functional Collaboration',
+  experience: [
+    {
+      title: 'Medical Representative Account Manager',
+      company: 'Pharmacon EG',
+      dates: '2024–Present',
+      desc: 'Managed a portfolio of 100+ healthcare accounts with consistent follow-ups\nBuilt professional relationships with doctors and clinics\nIdentified client needs and aligned product value with practice goals\nConducted product presentations and educational sessions\nTracked engagement patterns and adjusted communication strategy\nCoordinated with internal teams for smooth order processing and satisfaction'
+    },
+    {
+      title: 'Community Pharmacist',
+      company: 'Aya Ahmed Pharmacy',
+      dates: '2021–2024',
+      desc: 'Interpreted patient needs across multiple Arabic dialects with high accuracy\nTranslated spoken medical complaints into structured documentation\nIdentified emotional cues to adapt patient communication effectively\nEnsured precision in medication counseling and written instructions\nMaintained strict confidentiality and documentation accuracy'
+    }
+  ],
+  education: [
+    { degree: 'Bachelor of Clinical Pharmacy', institution: 'University of Mansoura', year: '2022', location: 'Mansoura, EG' }
+  ],
+  showCustom: false,
+  customTitle: 'Projects',
+  customItems: [{ title: '', subtitle: '', dates: '', desc: '' }],
+  cert: [
+    { name: 'Revenue Operations', issuer: 'HubSpot Academy' },
+    { name: 'Inbound Sales', issuer: 'HubSpot Academy' },
+    { name: 'Sales Force', issuer: 'HubSpot Academy' }
+  ],
+  languages: [
+    { name: 'English', proficiency: 'C1' },
+    { name: 'Arabic', proficiency: 'Native' }
+  ],
+  template: 't1'
+};
+
+/* ═══════════════════════════════════════════════════════════
+   APP INIT
+═══════════════════════════════════════════════════════════ */
+function initApp() {
+  bind('f-name','name'); bind('f-phone','phone'); bind('f-email','email');
+  bind('f-linkedin','linkedin'); bind('f-location','location');
+  bind('f-summary','summary'); bind('f-skills','skills');
+  bind('f-custom-title','customTitle');
+  document.getElementById('toggle-custom').checked = D.showCustom;
+  toggleCustom(D.showCustom);
+  renderExp(); renderEdu(); renderCustom(); renderCert(); renderLang();
+  render();
+}
+
+function bind(elId, key) {
+  const el = document.getElementById(elId);
+  if(!el) return;
+  el.value = D[key] || '';
+  el.addEventListener('input', e => { D[key] = e.target.value; render(); });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════════ */
+function esc(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+function bullets(text) {
+  if (!text) return '';
+  return text.split(/\n|\\n/).map(l=>l.trim()).filter(Boolean).map(l=>`<li>${esc(l)}</li>`).join('');
+}
+function toggleCustom(on) {
+  D.showCustom = on;
+  document.getElementById('custom-body').style.display = on ? 'block' : 'none';
+  render();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CV RENDER
+═══════════════════════════════════════════════════════════ */
+function render() {
+  const cv = document.getElementById('cv');
+  cv.className = 'cv-page ' + D.template;
+  let h = `<header>
+    <h1>${esc(D.name)}</h1>
+    <div class="contact">${[D.phone,D.email,D.linkedin,D.location].filter(Boolean).map(esc).join(' · ')}</div>
+  </header>`;
+
+  if (D.summary) h += `<section><h2>Professional Summary</h2><p>${esc(D.summary)}</p></section>`;
+
+  const sk = D.skills.split(',').map(s=>s.trim()).filter(Boolean);
+  if (sk.length) h += `<section><h2>Core Competencies</h2><ul style="columns:2">${sk.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></section>`;
+
+  if (D.experience.length) {
+    h += `<section><h2>Work Experience</h2>${D.experience.map(j=>`
+    <div class="job" style="margin-bottom:18px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <h3>${esc(j.title)}</h3><span style="font-weight:500;font-size:10pt">${esc(j.dates)}</span>
+      </div>
+      <div class="meta">${esc(j.company)}</div>
+      <ul>${bullets(j.desc)}</ul>
+    </div>`).join('')}</section>`;
+  }
+
+  if (D.education.length) {
+    h += `<section><h2>Education</h2>${D.education.map(e=>`
+    <div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <h3>${esc(e.degree)}</h3><span style="font-weight:500;font-size:10pt">${esc(e.year)}</span>
+      </div>
+      <div class="meta">${esc(e.institution)}${e.location ? ', '+esc(e.location) : ''}</div>
+    </div>`).join('')}</section>`;
+  }
+
+  if (D.showCustom && D.customItems?.length) {
+    const hasContent = D.customItems.some(i=>i.title||i.desc);
+    if (hasContent) {
+      h += `<section><h2>${esc(D.customTitle||'Custom Section')}</h2>${D.customItems.map(i=>`
+      <div style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <h3>${esc(i.title)}</h3><span style="font-weight:500;font-size:10pt">${esc(i.dates)}</span>
+        </div>
+        <div class="meta">${esc(i.subtitle)}</div>
+        <ul>${bullets(i.desc)}</ul>
+      </div>`).join('')}</section>`;
+    }
+  }
+
+  if (D.cert.length) {
+    h += `<section><h2>Certifications & Awards</h2><ul>
+    ${D.cert.map(c=>`<li><strong>${esc(c.name)}</strong> — ${esc(c.issuer)}</li>`).join('')}</ul></section>`;
+  }
+  if (D.languages?.length) {
+    h += `<section><h2>Languages</h2><ul>
+    ${D.languages.map(l=>`<li><strong>${esc(l.name)}</strong> — ${esc(l.proficiency)}</li>`).join('')}</ul></section>`;
+  }
+
+  cv.innerHTML = h;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   DYNAMIC FORM BUILDERS
+═══════════════════════════════════════════════════════════ */
+function renderExp() {
+  document.getElementById('exp-list').innerHTML = D.experience.map((j,i)=>`
+  <div class="dynamic-item">
+    <button class="btn-remove" onclick="D.experience.splice(${i},1);renderExp();render()">×</button>
+    <div class="field"><label>Job Title</label><input value="${esc(j.title)}" oninput="D.experience[${i}].title=this.value;render()"></div>
+    <div class="field"><label>Company</label><input value="${esc(j.company)}" oninput="D.experience[${i}].company=this.value;render()"></div>
+    <div class="field"><label>Dates</label><input value="${esc(j.dates)}" oninput="D.experience[${i}].dates=this.value;render()"></div>
+    <div class="field">
+      <label>Bullet Points (one per line)</label>
+      <textarea oninput="D.experience[${i}].desc=this.value;render()">${esc(j.desc).replace(/\\n/g,'\n')}</textarea>
+      <button class="ai-write-btn" id="ai-exp-${i}" onclick="openAI('_exp_${i}','job description bullets for '+D.experience[${i}].title+' at '+D.experience[${i}].company)">✨ Write Bullets with AI</button>
+    </div>
+  </div>`).join('');
+}
+
+function renderEdu() {
+  document.getElementById('edu-list').innerHTML = D.education.map((e,i)=>`
+  <div class="dynamic-item">
+    <button class="btn-remove" onclick="D.education.splice(${i},1);renderEdu();render()">×</button>
+    <div class="field"><label>Degree</label><input value="${esc(e.degree)}" oninput="D.education[${i}].degree=this.value;render()"></div>
+    <div class="field"><label>Institution</label><input value="${esc(e.institution)}" oninput="D.education[${i}].institution=this.value;render()"></div>
+    <div class="field"><label>Year</label><input value="${esc(e.year)}" oninput="D.education[${i}].year=this.value;render()"></div>
+    <div class="field"><label>Location</label><input value="${esc(e.location)}" oninput="D.education[${i}].location=this.value;render()"></div>
+  </div>`).join('');
+}
+
+function renderCustom() {
+  document.getElementById('custom-list').innerHTML = (D.customItems||[]).map((it,i)=>`
+  <div class="dynamic-item">
+    <button class="btn-remove" onclick="D.customItems.splice(${i},1);renderCustom();render()">×</button>
+    <div class="field"><label>Title</label><input value="${esc(it.title)}" oninput="D.customItems[${i}].title=this.value;render()"></div>
+    <div class="field"><label>Subtitle</label><input value="${esc(it.subtitle)}" oninput="D.customItems[${i}].subtitle=this.value;render()"></div>
+    <div class="field"><label>Dates</label><input value="${esc(it.dates)}" oninput="D.customItems[${i}].dates=this.value;render()"></div>
+    <div class="field"><label>Description (one bullet per line)</label>
+      <textarea oninput="D.customItems[${i}].desc=this.value;render()">${esc(it.desc).replace(/\\n/g,'\n')}</textarea>
+    </div>
+  </div>`).join('');
+}
+
+function renderCert() {
+  document.getElementById('cert-list').innerHTML = D.cert.map((c,i)=>`
+  <div class="dynamic-item">
+    <button class="btn-remove" onclick="D.cert.splice(${i},1);renderCert();render()">×</button>
+    <div class="field"><label>Certification Name</label><input value="${esc(c.name)}" oninput="D.cert[${i}].name=this.value;render()"></div>
+    <div class="field"><label>Issuer</label><input value="${esc(c.issuer)}" oninput="D.cert[${i}].issuer=this.value;render()"></div>
+  </div>`).join('');
+}
+
+function renderLang() {
+  document.getElementById('lang-list').innerHTML = (D.languages||[]).map((l,i)=>`
+  <div class="dynamic-item">
+    <button class="btn-remove" onclick="D.languages.splice(${i},1);renderLang();render()">×</button>
+    <div class="field"><label>Language</label><input value="${esc(l.name)}" oninput="D.languages[${i}].name=this.value;render()"></div>
+    <div class="field"><label>Proficiency</label><input value="${esc(l.proficiency)}" oninput="D.languages[${i}].proficiency=this.value;render()"></div>
+  </div>`).join('');
+}
+
+function addExp() { D.experience.push({title:'',company:'',dates:'',desc:''}); renderExp(); render(); }
+function addEdu() { D.education.push({degree:'',institution:'',year:'',location:''}); renderEdu(); render(); }
+function addCustom() { D.customItems.push({title:'',subtitle:'',dates:'',desc:''}); renderCustom(); render(); }
+function addCert() { D.cert.push({name:'',issuer:''}); renderCert(); render(); }
+function addLang() { D.languages.push({name:'',proficiency:''}); renderLang(); render(); }
+
+/* ═══════════════════════════════════════════════════════════
+   EXPORT
+═══════════════════════════════════════════════════════════ */
+function doExportPDF() {
+  alert('To save as PDF:\n1. In the print dialog that opens, look for "Destination" or "Printer"\n2. Choose "Save as PDF"\n3. Click Save\n\nThis keeps your CV text readable by ATS systems.');
+  window.print();
+}
+function doExportImg() {
+  const el = document.getElementById('cv');
+  html2canvas(el, { scale:2 }).then(canvas => {
+    const a = document.createElement('a');
+    a.download = 'my-cv.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   AI MODAL
+═══════════════════════════════════════════════════════════ */
+let aiTarget = null;
+let aiExpIndex = null;
+
+function openAI(targetId, label) {
+  // Handle experience bullet targets like _exp_0
+  if (targetId.startsWith('_exp_')) {
+    aiExpIndex = parseInt(targetId.replace('_exp_',''));
+    aiTarget = null;
+  } else {
+    aiTarget = targetId;
+    aiExpIndex = null;
+  }
+  document.getElementById('ai-modal-title').textContent = `✨ Write ${label} with AI`;
+  document.getElementById('ai-modal-sub').textContent = `Describe your experience and what you want to highlight. AI will write professional content for you.`;
+  document.getElementById('ai-input').value = '';
+  document.getElementById('ai-status').textContent = '';
+  document.getElementById('ai-result').textContent = '';
+  document.getElementById('ai-result').classList.remove('show');
+  document.getElementById('btn-apply').classList.remove('show');
+  document.getElementById('btn-gen').disabled = false;
+  document.getElementById('btn-gen').textContent = '✨ Generate';
+  document.getElementById('ai-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('ai-input').focus(), 100);
+}
+
+function closeAI() {
+  document.getElementById('ai-modal').classList.remove('open');
+  aiTarget = null; aiExpIndex = null;
+}
+
+async function runAI() {
+  const prompt = document.getElementById('ai-input').value.trim();
+  if (!prompt) { alert('Please describe what you want first.'); return; }
+
+  const btn = document.getElementById('btn-gen');
+  const status = document.getElementById('ai-status');
+  const result = document.getElementById('ai-result');
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Writing...';
+  status.textContent = 'AI is writing your content...';
+  result.classList.remove('show');
+  document.getElementById('btn-apply').classList.remove('show');
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 800,
+        system: CONFIG.AI_SYSTEM,
+        messages: [{ role:'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content?.[0]?.text || '';
+    if (text) {
+      result.textContent = text;
+      result.classList.add('show');
+      document.getElementById('btn-apply').classList.add('show');
+      status.textContent = '✓ Done! Review below, then click "Use This".';
+    } else {
+      status.textContent = '⚠️ No response received. Try again.';
+    }
+  } catch(e) {
+    status.textContent = '⚠️ Connection error. Check your internet and try again.';
+  }
+
+  btn.disabled = false;
+  btn.textContent = '✨ Regenerate';
+}
+
+function applyAI() {
+  const text = document.getElementById('ai-result').textContent;
+  if (aiTarget) {
+    const el = document.getElementById(aiTarget);
+    if (el) { el.value = text; el.dispatchEvent(new Event('input')); }
+  } else if (aiExpIndex !== null) {
+    D.experience[aiExpIndex].desc = text;
+    renderExp(); render();
+  }
+  closeAI();
+}
+</script>
+</body>
+</html>
